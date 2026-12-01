@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Data Logger Pipeline — LBN Ciheras</title>
+<style>
+    :root {
+        --bg: #0f1420;
+        --card: #171d2b;
+        --border: #262e42;
+        --text: #e6e9f0;
+        --muted: #8a93a6;
+        --accent: #4f8cff;
+        --green: #2ecc71;
+        --red: #e74c3c;
+        --yellow: #f1c40f;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        padding: 24px;
+    }
+    header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    header h1 { font-size: 20px; margin: 0; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .user-badge { color: var(--muted); font-size: 13px; }
+    .btn {
+        background: var(--accent);
+        color: white;
+        border: none;
+        padding: 10px 16px;
+        border-radius: 8px;
+        text-decoration: none;
+        font-size: 13px;
+        cursor: pointer;
+        display: inline-block;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-secondary {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+    }
+    .btn-small { padding: 7px 12px; font-size: 12px; }
+    .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 14px;
+        margin-bottom: 28px;
+    }
+    .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px 18px;
+    }
+    .card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+    .card .value { font-size: 26px; font-weight: 600; }
+    .card.valid .value { color: var(--green); }
+    .card.invalid .value { color: var(--red); }
+    .card.anomaly .value { color: var(--yellow); }
+
+    section { margin-bottom: 28px; }
+    section h2 { font-size: 15px; margin-bottom: 12px; color: var(--text); }
+    section .section-subtitle { color: var(--muted); font-size: 12px; margin: -8px 0 12px; }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    th, td {
+        text-align: left;
+        padding: 10px 14px;
+        font-size: 13px;
+        border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 500; background: rgba(255,255,255,0.02); }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+    }
+    .badge.valid { background: rgba(46,204,113,0.15); color: var(--green); }
+    .badge.invalid { background: rgba(231,76,60,0.15); color: var(--red); }
+    .badge.anomaly { background: rgba(241,196,15,0.15); color: var(--yellow); }
+    .muted { color: var(--muted); }
+    .empty { color: var(--muted); padding: 20px; text-align: center; font-size: 13px; }
+    footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 40px; }
+
+    .chart-box {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        position: relative;
+        height: 320px;
+    }
+    .chart-empty {
+        position: absolute; top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        color: var(--muted); font-size: 13px;
+    }
+
+    /* Filter toolbar */
+    .toolbar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+    .toolbar select, .toolbar input[type="text"] {
+        background: var(--card);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+    }
+    .toolbar input[type="text"] { flex: 1; min-width: 160px; }
+    .toolbar .result-count { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+    /* Integrity verification card */
+    .integrity-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+    }
+    .integrity-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .integrity-row select { flex: 1; min-width: 220px; }
+    .integrity-result {
+        margin-top: 16px;
+        padding: 14px 16px;
+        border-radius: 8px;
+        font-size: 13px;
+        display: none;
+    }
+    .integrity-result.verified {
+        background: rgba(46,204,113,0.1);
+        border: 1px solid rgba(46,204,113,0.3);
+        color: var(--green);
+    }
+    .integrity-result.failed {
+        background: rgba(231,76,60,0.1);
+        border: 1px solid rgba(231,76,60,0.3);
+        color: var(--red);
+    }
+    .integrity-result .hash-detail {
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: 8px;
+        word-break: break-all;
+        font-family: Consolas, monospace;
+    }
+
+    /* Upload widget */
+    .upload-box {
+        background: var(--card);
+        border: 2px dashed var(--border);
+        border-radius: 12px;
+        padding: 28px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.15s;
+    }
+    .upload-box:hover, .upload-box.dragover { border-color: var(--accent); }
+    .upload-box p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    .upload-box .upload-icon { font-size: 28px; }
+    .upload-status { margin-top: 12px; font-size: 13px; }
+    .upload-status.success { color: var(--green); }
+    .upload-status.error { color: var(--red); }
+    #file-input { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>Data Logger Pipeline — PLTB Ciheras</h1>
+        <p>Data Pipeline &amp; Data Integrity System · auto-refresh tiap 10 detik</p>
+    </div>
+    <div class="header-actions">
+        <span class="user-badge">👤 {{ username }}</span>
+        <a class="btn" href="/api/export/csv">⬇ Export CSV</a>
+        <a class="btn btn-secondary" href="/logout">Keluar</a>
+    </div>
+</header>
+
+<div class="cards" id="stats-cards">
+    <div class="card">
+        <div class="label">Total Data</div>
+        <div class="value" id="stat-total">–</div>
+    </div>
+    <div class="card valid">
+        <div class="label">Valid</div>
+        <div class="value" id="stat-valid">–</div>
+    </div>
+    <div class="card invalid">
+        <div class="label">Invalid</div>
+        <div class="value" id="stat-invalid">–</div>
+    </div>
+    <div class="card anomaly">
+        <div class="label">Anomali</div>
+        <div class="value" id="stat-anomaly">–</div>
+    </div>
+    <div class="card">
+        <div class="label">Sensor Aktif</div>
+        <div class="value" id="stat-sensors">–</div>
+    </div>
+</div>
+
+<section>
+    <h2>Tren Power (30 Data Terakhir per Sensor)</h2>
+    <div class="chart-box">
+        <canvas id="powerChart"></canvas>
+        <div class="chart-empty" id="chart-empty-msg">Memuat grafik...</div>
+    </div>
+</section>
+
+<section>
+    <h2>Verifikasi Integritas Data</h2>
+    <p class="section-subtitle">Cek apakah data pada suatu batch masih sama persis seperti saat pertama kali masuk (belum diubah/corrupt).</p>
+    <div class="integrity-card">
+        <div class="integrity-row">
+            <select id="batch-select">
+                <option value="">Memuat daftar batch...</option>
+            </select>
+            <button class="btn btn-small" onclick="verifyBatch()">Verifikasi</button>
+        </div>
+        <div class="integrity-result" id="integrity-result"></div>
+    </div>
+</section>
+
+<section>
+    <h2>Upload Data (CSV)</h2>
+    <p class="section-subtitle">Untuk file .parquet, gunakan file_importer.py lewat terminal.</p>
+    <div class="upload-box" id="upload-box" onclick="document.getElementById('file-input').click()">
+        <div class="upload-icon">⬆</div>
+        <p>Klik atau drag-and-drop file CSV ke sini</p>
+        <input type="file" id="file-input" accept=".csv">
+    </div>
+    <div class="upload-status" id="upload-status"></div>
+</section>
+
+<section>
+    <h2>Data Terbaru</h2>
+    <div class="toolbar">
+        <select id="filter-sensor">
+            <option value="">Semua Sensor</option>
+        </select>
+        <select id="filter-status">
+            <option value="">Semua Status</option>
+            <option value="valid">Valid</option>
+            <option value="invalid">Invalid</option>
+            <option value="anomaly">Anomali</option>
+        </select>
+        <input type="text" id="filter-search" placeholder="Cari di catatan...">
+        <span class="result-count" id="filter-result-count"></span>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Waktu</th>
+                <th>Sensor</th>
+                <th>Voltage</th>
+                <th>Current</th>
+                <th>Power</th>
+                <th>Status</th>
+                <th>Catatan</th>
+            </tr>
+        </thead>
+        <tbody id="readings-body">
+            <tr><td colspan="7" class="empty">Memuat data...</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section>
+    <h2>Anomali Terdeteksi</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Waktu</th>
+                <th>Sensor</th>
+                <th>Power</th>
+                <th>Catatan Validasi</th>
+            </tr>
+        </thead>
+        <tbody id="anomalies-body">
+            <tr><td colspan="4" class="empty">Memuat data...</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section>
+    <h2>Statistik Harian per Sensor</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Tanggal</th>
+                <th>Sensor</th>
+                <th>Jumlah Data</th>
+                <th>Rata-rata Power</th>
+                <th>Min Power</th>
+                <th>Max Power</th>
+                <th>Anomali</th>
+            </tr>
+        </thead>
+        <tbody id="daily-stats-body">
+            <tr><td colspan="7" class="empty">Memuat data...</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<footer>
+    Kerja Praktik — Yunizar Alfan Rizki · PT Lentera Bumi Nusantara (Ciheras) · 2026
+</footer>
+
+<script src="/static/chart.umd.js"></script>
+<script>
+async function fetchJSON(url, options) {
+    const res = await fetch(url, options);
+    return res.json();
+}
+
+function fmtTime(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    return d.toLocaleString("id-ID", { hour12: false });
+}
+
+// ============================== STATS CARDS ==============================
+async function refreshStats() {
+    const stats = await fetchJSON("/api/stats");
+    document.getElementById("stat-total").textContent = stats.total_readings;
+    document.getElementById("stat-valid").textContent = stats.valid_readings;
+    document.getElementById("stat-invalid").textContent = stats.invalid_readings;
+    document.getElementById("stat-anomaly").textContent = stats.anomalies_detected;
+    document.getElementById("stat-sensors").textContent = stats.active_sensors;
+}
+
+// ============================== DATA TABLE + FILTER ==============================
+let allReadings = [];
+
+function populateSensorFilterOptions() {
+    const select = document.getElementById("filter-sensor");
+    const currentValue = select.value;
+    const sensorIds = [...new Set(allReadings.map(r => r.sensor_id))].sort();
+
+    select.innerHTML = '<option value="">Semua Sensor</option>' +
+        sensorIds.map(sid => `<option value="${sid}">${sid}</option>`).join("");
+    select.value = currentValue;
+}
+
+function renderReadingsTable() {
+    const sensorFilter = document.getElementById("filter-sensor").value;
+    const statusFilter = document.getElementById("filter-status").value;
+    const searchFilter = document.getElementById("filter-search").value.toLowerCase();
+
+    let filtered = allReadings;
+
+    if (sensorFilter) {
+        filtered = filtered.filter(r => r.sensor_id === sensorFilter);
+    }
+    if (statusFilter === "valid") {
+        filtered = filtered.filter(r => r.is_valid);
+    } else if (statusFilter === "invalid") {
+        filtered = filtered.filter(r => !r.is_valid);
+    } else if (statusFilter === "anomaly") {
+        filtered = filtered.filter(r => r.is_anomaly);
+    }
+    if (searchFilter) {
+        filtered = filtered.filter(r =>
+            (r.validation_notes || "").toLowerCase().includes(searchFilter) ||
+            r.sensor_id.toLowerCase().includes(searchFilter)
+        );
+    }
+
+    document.getElementById("filter-result-count").textContent =
+        `${filtered.length} dari ${allReadings.length} data`;
+
+    const tbody = document.getElementById("readings-body");
+    const shown = filtered.slice(0, 20);
+
+    if (!shown.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">Tidak ada data yang cocok dengan filter.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = shown.map(r => {
+        let badge = r.is_valid
+            ? '<span class="badge valid">VALID</span>'
+            : '<span class="badge invalid">INVALID</span>';
+        if (r.is_anomaly) {
+            badge += ' <span class="badge anomaly">ANOMALI</span>';
+        }
+        return `<tr>
+            <td>${fmtTime(r.timestamp)}</td>
+            <td>${r.sensor_id}</td>
+            <td>${r.voltage} V</td>
+            <td>${r.current} A</td>
+            <td>${r.power} W</td>
+            <td>${badge}</td>
+            <td class="muted">${r.validation_notes || "-"}</td>
+        </tr>`;
+    }).join("");
+}
+
+async function refreshReadings() {
+    allReadings = await fetchJSON("/api/readings?limit=150");
+    populateSensorFilterOptions();
+    renderReadingsTable();
+}
+
+document.getElementById("filter-sensor").addEventListener("change", renderReadingsTable);
+document.getElementById("filter-status").addEventListener("change", renderReadingsTable);
+document.getElementById("filter-search").addEventListener("input", renderReadingsTable);
+
+// ============================== ANOMALIES ==============================
+async function refreshAnomalies() {
+    const anomalies = await fetchJSON("/api/anomalies");
+    const tbody = document.getElementById("anomalies-body");
+
+    if (!anomalies.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">Belum ada anomali terdeteksi.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = anomalies.slice(0, 10).map(r => `
+        <tr>
+            <td>${fmtTime(r.timestamp)}</td>
+            <td>${r.sensor_id}</td>
+            <td>${r.power} W</td>
+            <td class="muted">${r.anomaly_notes || "-"}</td>
+        </tr>
+    `).join("");
+}
+
+// ============================== DAILY STATS ==============================
+async function refreshDailyStats() {
+    const daily = await fetchJSON("/api/stats/daily");
+    const tbody = document.getElementById("daily-stats-body");
+
+    if (!daily.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">Belum ada data.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = daily.slice(0, 15).map(d => `
+        <tr>
+            <td>${d.date}</td>
+            <td>${d.sensor_id}</td>
+            <td>${d.reading_count}</td>
+            <td>${d.avg_power} W</td>
+            <td>${d.min_power} W</td>
+            <td>${d.max_power} W</td>
+            <td>${d.anomaly_count}</td>
+        </tr>
+    `).join("");
+}
+
+// ============================== CHART ==============================
+let powerChart = null;
+const SENSOR_COLORS = { default: ["#4f8cff", "#2ecc71", "#f1c40f", "#e74c3c", "#9b59b6"] };
+function colorForSensor(sensorId, index) { return SENSOR_COLORS.default[index % SENSOR_COLORS.default.length]; }
+
+async function refreshChart() {
+    const readings = await fetchJSON("/api/readings/valid?limit=200");
+    const emptyMsg = document.getElementById("chart-empty-msg");
+    const canvas = document.getElementById("powerChart");
+
+    if (!readings.length) {
+        emptyMsg.style.display = "block";
+        canvas.style.display = "none";
+        return;
+    }
+    emptyMsg.style.display = "none";
+    canvas.style.display = "block";
+
+    const sorted = readings.slice().sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    const uniqueTimestamps = [...new Set(sorted.map(r => r.timestamp))].slice(-30);
+    const labels = uniqueTimestamps.map(ts => fmtTime(ts));
+
+    const bySensor = {};
+    sorted.forEach(r => {
+        if (!bySensor[r.sensor_id]) bySensor[r.sensor_id] = {};
+        bySensor[r.sensor_id][r.timestamp] = r.power;
+    });
+
+    const sensorIds = Object.keys(bySensor);
+    const datasets = sensorIds.map((sid, idx) => ({
+        label: sid,
+        data: uniqueTimestamps.map(ts => bySensor[sid][ts] ?? null),
+        borderColor: colorForSensor(sid, idx),
+        backgroundColor: colorForSensor(sid, idx) + "33",
+        tension: 0.3,
+        pointRadius: 2,
+        borderWidth: 2,
+        spanGaps: true,
+    }));
+
+    if (powerChart) {
+        powerChart.data.labels = labels;
+        powerChart.data.datasets = datasets;
+        powerChart.update();
+        return;
+    }
+
+    powerChart = new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: { legend: { labels: { color: "#e6e9f0" } } },
+            scales: {
+                x: { ticks: { color: "#8a93a6", maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, grid: { color: "#262e42" } },
+                y: { ticks: { color: "#8a93a6" }, grid: { color: "#262e42" }, title: { display: true, text: "Power (W)", color: "#8a93a6" } },
+            },
+        },
+    });
+}
+
+// ============================== INTEGRITY VERIFICATION ==============================
+async function refreshBatchList() {
+    const batches = await fetchJSON("/api/batches?limit=20");
+    const select = document.getElementById("batch-select");
+
+    if (!batches.length) {
+        select.innerHTML = '<option value="">Belum ada batch data</option>';
+        return;
+    }
+
+    select.innerHTML = batches.map(b =>
+        `<option value="${b.batch_id}">${fmtTime(b.created_at)} — ${b.record_count} data (${b.batch_id.slice(0, 8)}...)</option>`
+    ).join("");
+}
+
+async function verifyBatch() {
+    const batchId = document.getElementById("batch-select").value;
+    const resultBox = document.getElementById("integrity-result");
+
+    if (!batchId) {
+        alert("Pilih batch dulu.");
+        return;
+    }
+
+    resultBox.style.display = "block";
+    resultBox.className = "integrity-result";
+    resultBox.innerHTML = "Memverifikasi...";
+
+    const result = await fetchJSON(`/api/batch/${batchId}/verify`);
+
+    if (result.error) {
+        resultBox.className = "integrity-result failed";
+        resultBox.innerHTML = `❌ ${result.error}`;
+        return;
+    }
+
+    if (result.integrity_verified) {
+        resultBox.className = "integrity-result verified";
+        resultBox.innerHTML = `
+            ✅ <strong>Data terverifikasi.</strong> ${result.record_count} baris data pada batch ini
+            masih sama persis seperti saat pertama kali masuk, tidak ada perubahan.
+            <div class="hash-detail">Hash: ${result.stored_hash}</div>
+        `;
+    } else {
+        resultBox.className = "integrity-result failed";
+        resultBox.innerHTML = `
+            ❌ <strong>Integritas GAGAL diverifikasi!</strong> Data pada batch ini sudah berubah
+            sejak pertama kali disimpan.
+            <div class="hash-detail">Hash tersimpan: ${result.stored_hash}<br>Hash saat ini: ${result.current_hash}</div>
+        `;
+    }
+}
+
+// ============================== UPLOAD ==============================
+const uploadBox = document.getElementById("upload-box");
+const fileInput = document.getElementById("file-input");
+const uploadStatus = document.getElementById("upload-status");
+
+fileInput.addEventListener("change", (e) => {
+    if (e.target.files.length) uploadFile(e.target.files[0]);
+});
+
+uploadBox.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    uploadBox.classList.add("dragover");
+});
+uploadBox.addEventListener("dragleave", () => uploadBox.classList.remove("dragover"));
+uploadBox.addEventListener("drop", (e) => {
+    e.preventDefault();
+    uploadBox.classList.remove("dragover");
+    if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+});
+
+async function uploadFile(file) {
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+        uploadStatus.className = "upload-status error";
+        uploadStatus.textContent = "Hanya file .csv yang didukung lewat upload web.";
+        return;
+    }
+
+    uploadStatus.className = "upload-status";
+    uploadStatus.textContent = `Mengunggah ${file.name}...`;
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+        const res = await fetch("/api/upload", { method: "POST", body: formData });
+        const result = await res.json();
+
+        if (!res.ok) {
+            uploadStatus.className = "upload-status error";
+            uploadStatus.textContent = `Gagal: ${result.error}`;
+            return;
+        }
+
+        uploadStatus.className = "upload-status success";
+        uploadStatus.textContent =
+            `Berhasil: ${result.processed} data diproses` +
+            (result.skipped_rows ? `, ${result.skipped_rows} baris dilewati (format salah).` : ".");
+
+        refreshAll();
+    } catch (e) {
+        uploadStatus.className = "upload-status error";
+        uploadStatus.textContent = "Gagal mengunggah file.";
+    }
+}
+
+// ============================== REFRESH ALL ==============================
+async function refreshAll() {
+    try {
+        await Promise.all([
+            refreshStats(),
+            refreshReadings(),
+            refreshAnomalies(),
+            refreshChart(),
+            refreshDailyStats(),
+            refreshBatchList(),
+        ]);
+    } catch (e) {
+        console.error("Gagal memuat data:", e);
+    }
+}
+
+refreshAll();
+setInterval(refreshAll, 10000);
+</script>
+
+</body>
+</html>

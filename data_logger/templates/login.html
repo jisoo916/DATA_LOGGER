@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Login — Data Logger Pipeline LBN</title>
+<style>
+    :root {
+        --bg: #0f1420;
+        --card: #171d2b;
+        --border: #262e42;
+        --text: #e6e9f0;
+        --muted: #8a93a6;
+        --accent: #4f8cff;
+        --red: #e74c3c;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    .login-box {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 36px 32px;
+        width: 100%;
+        max-width: 360px;
+    }
+    .login-box h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+        text-align: center;
+    }
+    .login-box p.subtitle {
+        color: var(--muted);
+        font-size: 13px;
+        text-align: center;
+        margin: 0 0 24px;
+    }
+    label {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 6px;
+    }
+    input[type="text"], input[type="password"] {
+        width: 100%;
+        padding: 10px 12px;
+        margin-bottom: 16px;
+        background: #0f1420;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        font-size: 14px;
+    }
+    input:focus {
+        outline: none;
+        border-color: var(--accent);
+    }
+    button {
+        width: 100%;
+        padding: 11px;
+        background: var(--accent);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    .error {
+        background: rgba(231,76,60,0.12);
+        border: 1px solid rgba(231,76,60,0.3);
+        color: var(--red);
+        padding: 10px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        margin-bottom: 16px;
+    }
+    .footer-note {
+        text-align: center;
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: 20px;
+    }
+</style>
+</head>
+<body>
+
+<div class="login-box">
+    <h1>Data Logger Pipeline</h1>
+    <p class="subtitle">PLTB Ciheras — PT Lentera Bumi Nusantara</p>
+
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="/login">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" autofocus required>
+
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" required>
+
+        <button type="submit">Masuk</button>
+    </form>
+
+    <p class="footer-note">Kerja Praktik — Yunizar Alfan Rizki · 2026</p>
+</div>
+
+</body>
+</html>
